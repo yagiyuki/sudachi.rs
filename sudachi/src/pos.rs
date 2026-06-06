@@ -14,6 +14,7 @@
  *  limitations under the License.
  */
 
+use crate::dic::grammar::Grammar;
 use crate::util::fxhash::FxBuildHasher;
 use std::collections::HashSet;
 
@@ -30,6 +31,30 @@ impl PosMatcher {
         let mut ids = HashSet::with_capacity_and_hasher(size, FxBuildHasher::default());
         ids.extend(iter);
         Self { ids }
+    }
+
+    /// Creates a `PosMatcher` by filtering the grammar's POS list with a predicate.
+    ///
+    /// Each POS is represented as a `&[String]` slice of length 6 (the POS depth).
+    /// The predicate should return `true` for POS entries that should be matched.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// // Match all nouns (名詞)
+    /// let matcher = PosMatcher::from_grammar_with(dictionary.grammar(), |pos| pos[0] == "名詞");
+    /// ```
+    pub fn from_grammar_with<F>(grammar: &Grammar, predicate: F) -> Self
+    where
+        F: Fn(&[String]) -> bool,
+    {
+        let ids = grammar
+            .pos_list
+            .iter()
+            .enumerate()
+            .filter(|(_, pos)| predicate(pos.as_slice()))
+            .map(|(id, _)| id as u16);
+        Self::new(ids)
     }
 
     #[inline]

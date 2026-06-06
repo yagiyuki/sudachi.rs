@@ -20,6 +20,7 @@ use std::path::Path;
 use memmap2::Mmap;
 
 use crate::analysis::morpheme::SingleMorpheme;
+use crate::analysis::stateless_tokenizer::StatelessTokenizer;
 use crate::config::Config;
 use crate::dic::binary_loader::BinaryDictionary;
 use crate::dic::character_category::CharacterCategory;
@@ -39,6 +40,8 @@ use crate::plugin::input_text::InputTextPlugin;
 use crate::plugin::oov::OovProviderPlugin;
 use crate::plugin::path_rewrite::PathRewritePlugin;
 use crate::plugin::Plugins;
+use crate::pos::PosMatcher;
+use crate::text_normalizer::TextNormalizer;
 
 // It is self-referential struct with 'static lifetime as a workaround
 // for the impossibility to specify the correct lifetime for
@@ -177,6 +180,51 @@ impl JapaneseDictionary {
 
     pub fn description(&self) -> &Description {
         &self.description
+    }
+
+    /// Creates a tokenizer based on this dictionary.
+    ///
+    /// The returned tokenizer owns a reference to the dictionary.
+    /// Each call creates a new tokenizer; for repeated tokenization,
+    /// prefer reusing the same tokenizer or creating a `StatefulTokenizer`
+    /// directly.
+    pub fn tokenizer(&self) -> StatelessTokenizer<&Self> {
+        StatelessTokenizer::new(self)
+    }
+
+    /// Creates a `PosMatcher` that matches all part-of-speech entries in this dictionary.
+    ///
+    /// The returned matcher contains every POS id registered in the grammar.
+    /// Use the set operations (`union`, `intersection`, `difference`) or
+    /// [`pos_matcher_with`] to narrow down to a specific set of POS.
+    ///
+    /// [`pos_matcher_with`]: JapaneseDictionary::pos_matcher_with
+    pub fn pos_matcher(&self) -> PosMatcher {
+        let ids = 0..self._grammar.pos_list.len() as u16;
+        PosMatcher::new(ids)
+    }
+
+    /// Creates a `PosMatcher` by filtering this dictionary's POS list with a predicate.
+    ///
+    /// Each POS is represented as a `&[String]` slice of length 6 (the POS depth).
+    /// The predicate should return `true` for POS entries that should be matched.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// // Match all nouns (名詞)
+    /// let matcher = dictionary.pos_matcher_with(|pos| pos[0] == "名詞");
+    /// ```
+    pub fn pos_matcher_with<F>(&self, predicate: F) -> PosMatcher
+    where
+        F: Fn(&[String]) -> bool,
+    {
+        PosMatcher::from_grammar_with(self.grammar(), predicate)
+    }
+
+    /// Creates a `TextNormalizer` based on the input-text plugins configured for this dictionary.
+    pub fn text_normalizer(&self) -> SudachiResult<TextNormalizer> {
+        TextNormalizer::from_dictionary(self)
     }
 
     /// Iterates over dictionary entries as standalone morphemes.

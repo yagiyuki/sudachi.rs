@@ -15,6 +15,7 @@
  */
 
 use crate::config::ConfigBuilder;
+use crate::dic::dictionary::JapaneseDictionary;
 use crate::dic::grammar::Grammar;
 use crate::input_text::InputBuffer;
 use crate::plugin::input_text::default_input_text::DefaultInputTextPlugin;
@@ -27,6 +28,7 @@ pub struct TextNormalizer {
 }
 
 impl TextNormalizer {
+    /// Creates a `TextNormalizer` from a raw grammar reference.
     pub fn new(grammar: &Grammar) -> SudachiResult<Self> {
         let mut plugin = DefaultInputTextPlugin::default();
         let cfg = ConfigBuilder::empty().push_embedded().build();
@@ -36,6 +38,14 @@ impl TextNormalizer {
             grammar,
         )?;
         Ok(Self { plugin })
+    }
+
+    /// Creates a `TextNormalizer` from a dictionary.
+    ///
+    /// This is the preferred way to create a `TextNormalizer`, as it follows
+    /// the same factory method pattern used by other analyzers.
+    pub fn from_dictionary(dictionary: &JapaneseDictionary) -> SudachiResult<Self> {
+        Self::new(dictionary.grammar())
     }
 
     pub fn normalize(&self, text: &str) -> SudachiResult<String> {
